@@ -1,0 +1,9 @@
+{
+  "name": "711 像素跑酷",
+  "short_name": "711像素",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#140e1f",
+  "theme_color": "#f97316"
+}

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="description" content="711像素跑酷：以真猫大橘为原型的复古像素横版跑酷小游戏！" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>711 像素跑酷</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas" width="480" height="270" aria-label="711像素跑酷画布"></canvas>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <button id="btn-meow" class="pixel-avatar-btn" title="点我喵一声 (C)">
+          <canvas id="hud-avatar" width="32" height="32"></canvas>
+        </button>
+        <div class="hud-meta">
+          <div class="hud-name-row">
+            <span class="hero-name">711</span>
+            <span id="hud-biome" class="biome-tag">阳光小镇</span>
+          </div>
+          <div class="fever-bar">
+            <div id="fever-fill" class="fever-fill"></div>
+            <span id="fever-text" class="fever-text">猫薄荷 0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="tom-chips" title="集齐 T-O-M 触发超级大奖！">
+          <span id="chip-t" class="tom-chip">T</span>
+          <span id="chip-o" class="tom-chip">O</span>
+          <span id="chip-m" class="tom-chip">M</span>
+        </div>
+        <div id="buff-row" class="buff-row"></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-box"><span class="stat-ico">⚑</span><span id="hud-dist">0m</span></div>
+        <div class="stat-box gold"><span class="stat-ico">◆</span><span id="hud-gold">0</span></div>
+        <div class="stat-box score"><span class="stat-ico">★</span><span id="hud-score">0</span></div>
+        <button id="btn-sound" class="px-icon-btn" title="音效/音乐开关">♪</button>
+        <button id="btn-pause" class="px-icon-btn" title="暂停 (P/Esc)">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Mobile / On-screen Controls -->
+    <div id="touch-bar" class="touch-bar hidden">
+      <div class="touch-group">
+        <button id="btn-slide" class="px-touch-btn">▼ 滑铲</button>
+        <button id="btn-board" class="px-touch-btn board">◩ 滑板 <span id="board-count">x1</span></button>
+      </div>
+      <div class="touch-group">
+        <button id="btn-fever" class="px-touch-btn fever hidden">⚡ 狂飙</button>
+        <button id="btn-jump" class="px-touch-btn jump">▲ 跳跃</button>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="screen-title" class="overlay">
+      <div class="px-card title-card">
+        <div class="title-top">
+          <canvas id="title-portrait" width="64" height="64" class="title-portrait"></canvas>
+          <div class="title-heading">
+            <div class="eyebrow">PIXEL ARCADE EDITION</div>
+            <h1>711 像素跑酷</h1>
+            <p class="subtitle">大橘本喵 · 像素街头狂飙！</p>
+          </div>
+        </div>
+
+        <div class="skin-row" role="group" aria-label="选择装扮">
+          <button class="skin-btn active" data-skin="collar">红项圈</button>
+          <button class="skin-btn" data-skin="cape">小披风</button>
+          <button class="skin-btn" data-skin="apron">711围裙</button>
+          <button class="skin-btn" data-skin="pure">原皮毛</button>
+        </div>
+
+        <div id="title-best" class="best-line">最高分 0 · 最远 0m</div>
+
+        <div class="btn-row">
+          <button id="btn-start" class="px-btn primary">▶ 开始跑酷</button>
+          <button id="btn-title-sound" class="px-btn">♪ 声音: 开</button>
+        </div>
+
+        <p class="key-hint">W / 空格 跳跃（可二段跳）· S 滑铲 · B 滑板 · E 狂飙 · C 喵叫</p>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="screen-pause" class="overlay hidden">
+      <div class="px-card small-card">
+        <h2>⏸ 已暂停</h2>
+        <div class="btn-row">
+          <button id="btn-resume" class="px-btn primary">继续</button>
+          <button id="btn-restart" class="px-btn">重开</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="screen-over" class="overlay hidden">
+      <div class="px-card over-card">
+        <div class="over-eyebrow">RUN COMPLETE</div>
+        <div class="rank-wrap">
+          <span id="over-rank" class="rank-badge">A</span>
+          <span id="over-title" class="rank-title">飞毛腿大橘！</span>
+        </div>
+        <div id="over-new" class="new-best hidden">★ 新纪录 ★</div>
+        <div class="over-stats">
+          <div class="over-stat"><span>距离</span><strong id="over-dist">0m</strong></div>
+          <div class="over-stat"><span>金条</span><strong id="over-gold">0</strong></div>
+          <div class="over-stat gold"><span>得分</span><strong id="over-score">0</strong></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-over-restart" class="px-btn primary">↻ 再来一局</button>
+          <button id="btn-over-home" class="px-btn">换装扮</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
