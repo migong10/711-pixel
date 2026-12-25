@@ -321,10 +321,11 @@ export function drawGingerCat(ctx, cx, footY, opts = {}) {
   const hx = 9.5;
   const hy = -26.5 + bounce;
   const earTilt = pose === 'jump' || pose === 'slip' ? -1 : 0;
+  const earTwitch = (pose === 'idle' || pose === 'run') && (animT % 4.3) > 4.18 ? 1.5 : 0;
 
   // Far ear
-  pellipse(ctx, hx + 5.2, hy - 7.5 + earTilt, 3.3, 4.5, P.dark, P.ink);
-  pellipse(ctx, hx + 5.6, hy - 6.8 + earTilt, 1.6, 2.6, P.pinkEar);
+  pellipse(ctx, hx + 5.2, hy - 7.5 + earTilt + earTwitch, 3.3, 4.5, P.dark, P.ink);
+  pellipse(ctx, hx + 5.6, hy - 6.8 + earTilt + earTwitch, 1.6, 2.6, P.pinkEar);
   // Near ear (with cute cream ear tufts!)
   pellipse(ctx, hx - 3.6, hy - 7.8 + earTilt, 3.9, 5.1, P.base, P.ink);
   pellipse(ctx, hx - 3.1, hy - 6.8 + earTilt, 2.1, 3.2, P.pinkEar);
@@ -657,6 +658,28 @@ export function drawLetterBadge(ctx, x, y, letter, animT) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(letter, Math.round(x), Math.round(y + bob + 1));
+}
+
+export function drawBestFlag(ctx, x, footY, animT) {
+  px(ctx, x - 1, footY - 40, 3, 40, '#e2e8f0');
+  px(ctx, x - 2, footY - 42, 5, 3, '#facc15');
+  const flap = Math.round(Math.sin(animT * 10) * 1.5);
+  rbox(ctx, x + 2, footY - 38, 28, 13, '#ec4899');
+  px(ctx, x + 2, footY - 38 + flap, 28, 2, '#fbcfe8');
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 7px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('BEST', Math.round(x + 5), Math.round(footY - 31 + flap * 0.4));
+}
+
+export function drawHeart(ctx, x, y, s = 1) {
+  ctx.fillStyle = '#fb7185';
+  px(ctx, x - 4 * s, y - 3 * s, 3 * s, 3 * s, '#fb7185');
+  px(ctx, x + 1 * s, y - 3 * s, 3 * s, 3 * s, '#fb7185');
+  px(ctx, x - 3 * s, y - 1 * s, 6 * s, 3 * s, '#fb7185');
+  px(ctx, x - 1 * s, y + 2 * s, 2 * s, 2 * s, '#fb7185');
+  px(ctx, x - 3 * s, y - 2 * s, 1 * s, 1 * s, '#fecdd3');
 }
 
 export function drawPowerup(ctx, x, y, kind, animT) {

@@ -11,6 +11,8 @@ import {
   drawGoldBar,
   drawLetterBadge,
   drawPowerup,
+  drawBestFlag,
+  drawHeart,
 } from './sprites.js';
 import { sound } from './audio.js';
 
@@ -162,7 +164,13 @@ let boardCount = 1;
 let boardTimer = 0;
 let hasShield = false;
 let hurtTimer = 0;
+let hitStop = 0;
 let shakeTimer = 0;
+let camY = 0;
+let combo = 0;
+let comboTimer = 0;
+let beatBestFlag = false;
+let hearts = [];
 let letters = { T: false, O: false, M: false };
 let lastBiomeIdx = 0;
 let meowBubble = 0;
@@ -265,6 +273,7 @@ function addPopup(x, y, text, color = '#facc15') {
 function triggerMeow() {
   meowBubble = 1.1;
   sound.meow();
+  hearts.push({ x: CAT_X + 20, y: GROUND_Y - cat.y - 44, life: 0.9 });
 }
 
 function startRun() {
@@ -290,7 +299,13 @@ function startRun() {
   boardTimer = 0;
   hasShield = false;
   hurtTimer = 0;
+  hitStop = 0;
   shakeTimer = 0;
+  camY = 0;
+  combo = 0;
+  comboTimer = 0;
+  beatBestFlag = false;
+  hearts = [];
   letters = { T: false, O: false, M: false };
   lastBiomeIdx = 0;
   spawnTimer = 0.85;
@@ -380,8 +395,8 @@ function doJump() {
 }
 
 function executeJump() {
-  // Slipping in milk lowers jump power ~20% so milk genuinely changes your feel & risk!
-  const milkPenalty = milkTimer > 0 ? 0.80 : 1.0;
+  // Milk penalty 0.88x keeps single-jump apex (~47.2px) > van height (44px) — challenging yet fair!
+  const milkPenalty = milkTimer > 0 ? 0.88 : 1.0;
   const onGround = cat.y <= cat.groundY + 0.5 || cat.coyote > 0;
   if (onGround) {
     cat.vy = 335 * milkPenalty;
@@ -444,6 +459,8 @@ function activateFever() {
   feverTimer = 6.5;
   milkTimer = 0;
   milkWobble = 0;
+  hitStop = 0.05;
+  shakeTimer = 0.25;
   sound.fever();
   addPopup(CAT_X + 10, GROUND_Y - cat.y - 58, 'FEVER 狂飙!', '#f472b6');
   spawnParticles(CAT_X, GROUND_Y - cat.y - 16, '#facc15', 16, 120, 90);
@@ -456,6 +473,7 @@ function absorbHit() {
     milkTimer = 0;
     milkWobble = 0;
     cat.hurtFlash = 0.85;
+    hitStop = 0.055;
     shakeTimer = 0.24;
     sound.powerup();
     addPopup(CAT_X, GROUND_Y - cat.y - 52, '滑板抵消!', '#38bdf8');
@@ -468,6 +486,7 @@ function absorbHit() {
     milkTimer = 0;
     milkWobble = 0;
     cat.hurtFlash = 0.85;
+    hitStop = 0.055;
     shakeTimer = 0.22;
     sound.powerup();
     addPopup(CAT_X, GROUND_Y - cat.y - 52, '护盾破裂!', '#67e8f9');
@@ -517,14 +536,38 @@ function spawnWave() {
   }
 }
 
+// Forgiving inner hurtbox: grazing whiskers/ears never causes a cheap death!
 function getCatBox() {
-  const h = cat.sliding ? 18 : 34;
+  const h = cat.sliding ? 16 : 30;
   return {
-    x1: CAT_X - 12,
-    x2: CAT_X + 14,
+    x1: CAT_X - 8,
+    x2: CAT_X + 10,
     y1: cat.y,
     y2: cat.y + h,
   };
+}
+
+function getComboMult() {
+  if (combo >= 24) return 5;
+  if (combo >= 16) return 4;
+  if (combo >= 10) return 3;
+  if (combo >= 5) return 2;
+  return 1;
+}
+
+function rewardCleanDodge(label) {
+  combo++;
+  comboTimer = 2.6;
+  const mul = getComboMult();
+  const pts = 100 * mul;
+  score += pts;
+  energy = Math.min(100, energy + 14);
+  if (milkTimer > 0) {
+    milkTimer = Math.max(0, milkTimer - 1.0);
+    addPopup(CAT_X, GROUND_Y - cat.y - 54, `${label} 甩开追击!`, '#4ade80');
+  } else {
+    addPopup(CAT_X, GROUND_Y - cat.y - 42, `${label} +${pts}`, '#fde047');
+  }
 }
 
 function update(dt) {
@@ -551,9 +594,27 @@ function update(dt) {
     return;
   }
 
-  // Smooth squash & stretch recovery
+  if (hitStop > 0) {
+    hitStop = Math.max(0, hitStop - dt);
+    return;
+  }
+
+  // Smooth squash & stretch + gentle vertical camera follow on spring leaps
   cat.squashX += (1 - cat.squashX) * Math.min(1, dt * 14);
   cat.squashY += (1 - cat.squashY) * Math.min(1, dt * 14);
+  const targetCamY = cat.y > 52 ? Math.min(40, (cat.y - 52) * 0.52) : 0;
+  camY += (targetCamY - camY) * Math.min(1, dt * 7);
+
+  if (comboTimer > 0) {
+    comboTimer -= dt;
+    if (comboTimer <= 0) combo = 0;
+  }
+  for (let i = hearts.length - 1; i >= 0; i--) {
+    hearts[i].y -= 24 * dt;
+    hearts[i].x += Math.sin(globalTime * 8 + i) * 14 * dt;
+    hearts[i].life -= dt;
+    if (hearts[i].life <= 0) hearts.splice(i, 1);
+  }
 
   const targetBaseSpeed = Math.min(315, 178 + distance * 0.24);
   const speedMul = (feverTimer > 0 ? 1.48 : 1) * (boostTimer > 0 ? 1.38 : 1) * (milkWobble > 0 ? 0.72 : milkTimer > 0 ? 0.88 : 1);
@@ -586,6 +647,15 @@ function update(dt) {
   if (cat.hurtFlash > 0) cat.hurtFlash = Math.max(0, cat.hurtFlash - dt);
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
   if (meowBubble > 0) meowBubble = Math.max(0, meowBubble - dt);
+
+  // Celebrate sprinting past your previous BEST distance flag!
+  if (bestDist > 15 && !beatBestFlag && distance >= bestDist) {
+    beatBestFlag = true;
+    sound.fever();
+    addPopup(W / 2, 74, '★ 突破最远纪录! ★', '#fde047');
+    spawnParticles(CAT_X, GROUND_Y - cat.y - 24, '#facc15', 16, 130, 95);
+    spawnParticles(CAT_X, GROUND_Y - cat.y - 24, '#ec4899', 10, 110, 85);
+  }
 
   const bi = Math.floor(distance / BIOME_DIST) % BIOMES.length;
   if (bi !== lastBiomeIdx) {
@@ -639,11 +709,13 @@ function update(dt) {
   chaser.targetX = feverTimer > 0 ? -45 : milkTimer > 0 ? 86 : 44;
   chaser.x += (chaser.targetX - chaser.x) * Math.min(1, dt * (milkTimer > 0 ? 6.5 : 3.2));
 
+  // Speed-aware wave spacing so high speeds never generate impossible walls!
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnWave();
-    const gapScale = Math.max(0.56, 1 - distance * 0.00048);
-    spawnTimer = (1.15 + Math.random() * 0.55) * gapScale;
+    const minWorldGap = 235;
+    const randExtra = Math.random() * 110;
+    spawnTimer = (minWorldGap + randExtra) / Math.max(150, speed);
   }
 
   goldArcTimer -= dt;
@@ -692,7 +764,10 @@ function update(dt) {
       }
       if (Math.hypot(CAT_X - e.x, (cat.y + 18) - e.y) < 20) {
         gold++;
-        score += feverTimer > 0 ? 80 : 40;
+        combo++;
+        comboTimer = 2.4;
+        const mul = getComboMult();
+        score += (feverTimer > 0 ? 80 : 40) * mul;
         if (feverTimer <= 0) energy = Math.min(100, energy + 4);
         sound.coin();
         spawnParticles(e.x, GROUND_Y - e.y, '#facc15', 3, 45, 45);
@@ -738,11 +813,13 @@ function update(dt) {
     }
 
     if (e.type === 'spring') {
-      if (Math.abs(CAT_X - e.x) < 19 && cat.y < 14 && cat.vy <= 0) {
+      if (!e.triggered && Math.abs(CAT_X - e.x) < 19 && cat.y < 14 && cat.vy <= 0) {
+        e.triggered = true;
         cat.vy = 475;
         cat.jumpsLeft = 1;
         cat.squashX = 0.78;
         cat.squashY = 1.28;
+        hitStop = 0.032;
         sound.spring();
         addPopup(e.x, GROUND_Y - 36, '弹簧起飞!', '#38bdf8');
         spawnParticles(e.x, GROUND_Y - 10, '#38bdf8', 9, 90, 90);
@@ -751,9 +828,11 @@ function update(dt) {
     }
 
     if (e.type === 'boost') {
-      if (Math.abs(CAT_X - e.x) < 22 && cat.y < 12) {
+      if (!e.triggered && Math.abs(CAT_X - e.x) < 22 && cat.y < 12) {
+        e.triggered = true;
         boostTimer = 2.6;
         milkTimer = 0; // rocket boost shakes off the Roomba!
+        hitStop = 0.028;
         sound.boost();
         addPopup(e.x, GROUND_Y - 34, '极速冲刺!', '#4ade80');
         spawnParticles(e.x, GROUND_Y - 6, '#bef264', 9, 90, 50);
@@ -793,6 +872,9 @@ function update(dt) {
       if (box.x2 > e.x - 8 && box.x1 < e.x + 8 && box.y1 < e.h - 4) {
         if (absorbHit()) entities.splice(i, 1);
         else { gameOver(); return; }
+      } else if (!e.rewarded && e.x < CAT_X - 18 && cat.y > 6 && cat.y < 54) {
+        e.rewarded = true;
+        rewardCleanDodge('极限飞跃');
       }
     } else if (e.type === 'barrier') {
       if (box.x2 > e.x - 21 && box.x1 < e.x + 21 && box.y2 > 28 && box.y1 < 52) {
@@ -800,9 +882,7 @@ function update(dt) {
         else { gameOver(); return; }
       } else if (!e.rewarded && e.x < CAT_X - 24 && cat.sliding) {
         e.rewarded = true;
-        energy = Math.min(100, energy + 15);
-        score += 120;
-        addPopup(CAT_X, GROUND_Y - 36, '极限滑铲 +120', '#fde047');
+        rewardCleanDodge('极限滑铲');
       }
     } else if (e.type === 'van') {
       if (box.x2 > e.x + 4 && box.x1 < e.x + e.w - 4 && box.y1 < e.h - 12) {
@@ -813,6 +893,9 @@ function update(dt) {
           gameOver();
           return;
         }
+      } else if (!e.rewarded && CAT_X > e.x && CAT_X < e.x + e.w && Math.abs(cat.y - e.h) < 3) {
+        e.rewarded = true;
+        rewardCleanDodge('完美落顶');
       }
     }
   }
@@ -854,6 +937,8 @@ function updateHud() {
   });
 
   const buffs = [];
+  const mul = getComboMult();
+  if (mul > 1) buffs.push(`<span class="buff-pill combo">连击 ×${mul}</span>`);
   if (milkTimer > 0) buffs.push(`<span class="buff-pill" style="color:#ff6b6b;border-color:#ff6b6b">⚠ 危险 ${milkTimer.toFixed(1)}s</span>`);
   if (hasShield) buffs.push('<span class="buff-pill" style="color:#67e8f9">护盾</span>');
   if (boardTimer > 0) buffs.push(`<span class="buff-pill" style="color:#38bdf8">滑板 ${boardTimer.toFixed(0)}s</span>`);
@@ -898,6 +983,9 @@ function drawLamp(lx, by, biome) {
 
 function drawBackground(biome) {
   const bands = 10;
+  // Extend sky slightly above y=0 so vertical camera follow during high spring jumps never shows a seam!
+  ctx.fillStyle = biome.skyTop;
+  ctx.fillRect(0, -64, W, 65);
   for (let i = 0; i < bands; i++) {
     ctx.fillStyle = lerpHex(biome.skyTop, biome.skyBot, i / (bands - 1));
     ctx.fillRect(0, Math.floor((i * GROUND_Y) / bands), W, Math.ceil(GROUND_Y / bands) + 1);
@@ -1021,6 +1109,10 @@ function drawBackground(biome) {
     }
   }
 
+  // Subtle atmospheric haze veil separating background from crisp foreground runner!
+  ctx.fillStyle = biome.neon ? 'rgba(15,23,42,0.22)' : biome.stars ? 'rgba(49,46,129,0.16)' : 'rgba(255,250,240,0.24)';
+  ctx.fillRect(0, 0, W, GROUND_Y - 12);
+
   // Grass / hedge curb
   ctx.fillStyle = biome.grass;
   ctx.fillRect(0, GROUND_Y - 14, W, 6);
@@ -1076,7 +1168,18 @@ function render() {
   }
 
   const biome = BIOMES[Math.floor(distance / BIOME_DIST) % BIOMES.length];
+  document.body.style.background = biome.skyTop;
+  ctx.save();
+  ctx.translate(0, Math.round(camY));
   drawBackground(biome);
+
+  // Physical BEST record flag planted right on the sidewalk!
+  if (bestDist > 15 && state === 'PLAYING') {
+    const flagPx = CAT_X + (bestDist - distance) * 14;
+    if (flagPx > -40 && flagPx < W + 40) {
+      drawBestFlag(ctx, flagPx, GROUND_Y - 4, globalTime);
+    }
+  }
 
   // Subtle speed lines during boost or Fever!
   if (state === 'PLAYING' && (boostTimer > 0 || feverTimer > 0)) {
@@ -1148,6 +1251,13 @@ function render() {
     ctx.fillText('喵~', bx + 16, by + 10);
   }
 
+  // Floating hearts on meow!
+  for (const h of hearts) {
+    ctx.globalAlpha = Math.min(1, h.life * 2);
+    drawHeart(ctx, h.x, h.y, 1);
+  }
+  ctx.globalAlpha = 1;
+
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -1166,6 +1276,8 @@ function render() {
     ctx.fillText(pp.text, Math.round(pp.x), Math.round(pp.y));
   }
   ctx.globalAlpha = 1;
+
+  ctx.restore(); // end camera Y follow (keep screen-edge vignettes screen-locked!)
 
   // Brief white milk-splash flash along screen edges!
   if (milkFlash > 0) {

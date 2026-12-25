@@ -40,12 +40,15 @@ html, body {
 #game-canvas {
   width: 100vw;
   height: 100vh;
-  object-fit: cover;
+  object-fit: contain;
   image-rendering: -moz-crisp-edges;
   image-rendering: -webkit-crisp-edges;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   display: block;
+}
+@media (min-aspect-ratio: 16/10) {
+  #game-canvas { object-fit: cover; }
 }
 
 .hidden { display: none !important; }
@@ -163,6 +166,11 @@ html, body {
   background: #0f172a;
   box-shadow: 2px 2px 0 var(--ink);
 }
+.buff-pill.combo {
+  background: #7c2d12;
+  border-color: var(--gold);
+  color: var(--gold);
+}
 
 .stat-box {
   background: rgba(36, 22, 44, 0.88);
@@ -224,11 +232,16 @@ html, body {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(16, 10, 26, 0.42);
+  background: rgba(16, 10, 26, 0.28);
   display: grid;
   place-items: center;
   padding: 16px;
   z-index: 20;
+}
+#screen-title {
+  align-items: start;
+  padding-top: max(18px, 5vh);
+  background: linear-gradient(180deg, rgba(16, 10, 26, 0.34) 0%, rgba(16, 10, 26, 0.06) 62%, rgba(16, 10, 26, 0.20) 100%);
 }
 
 .px-card {
