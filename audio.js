@@ -3,7 +3,7 @@
 class RetroAudio {
   constructor() {
     this.ctx = null;
-    this.enabled = true;
+    this.enabled = localStorage.getItem('pixel711_sound') !== '0';
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.combo = 0;
@@ -22,6 +22,7 @@ class RetroAudio {
 
   setEnabled(on) {
     this.enabled = !!on;
+    try { localStorage.setItem('pixel711_sound', this.enabled ? '1' : '0'); } catch {}
     if (!this.enabled) this.stopBgm();
   }
 
@@ -99,6 +100,16 @@ class RetroAudio {
   fever() {
     this.init();
     [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.11, 'square', 0.07, null, i * 0.06));
+  }
+
+  milestone() {
+    this.init();
+    [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.08, null, i * 0.07));
+  }
+
+  dodge() {
+    this.init();
+    this.tone(660, 0.06, 'triangle', 0.06, 990);
   }
 
   milk() {

@@ -170,6 +170,8 @@ let camY = 0;
 let combo = 0;
 let comboTimer = 0;
 let beatBestFlag = false;
+let nextMilestoneIdx = 0;
+const MILESTONES = [100, 250, 500, 800, 1200, 1600, 2000];
 let hearts = [];
 let letters = { T: false, O: false, M: false };
 let lastBiomeIdx = 0;
@@ -305,6 +307,7 @@ function startRun() {
   combo = 0;
   comboTimer = 0;
   beatBestFlag = false;
+  nextMilestoneIdx = 0;
   hearts = [];
   letters = { T: false, O: false, M: false };
   lastBiomeIdx = 0;
@@ -562,6 +565,7 @@ function rewardCleanDodge(label) {
   const pts = 100 * mul;
   score += pts;
   energy = Math.min(100, energy + 14);
+  sound.dodge();
   if (milkTimer > 0) {
     milkTimer = Math.max(0, milkTimer - 1.0);
     addPopup(CAT_X, GROUND_Y - cat.y - 54, `${label} 甩开追击!`, '#4ade80');
@@ -647,6 +651,15 @@ function update(dt) {
   if (cat.hurtFlash > 0) cat.hurtFlash = Math.max(0, cat.hurtFlash - dt);
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
   if (meowBubble > 0) meowBubble = Math.max(0, meowBubble - dt);
+
+  // Distance milestone celebration!
+  if (nextMilestoneIdx < MILESTONES.length && distance >= MILESTONES[nextMilestoneIdx]) {
+    const ms = MILESTONES[nextMilestoneIdx++];
+    score += ms * 2;
+    sound.milestone();
+    addPopup(W / 2, 68, `达成 ${ms}m! +${ms * 2}`, '#a3e635');
+    spawnParticles(CAT_X, GROUND_Y - cat.y - 20, '#facc15', 10, 110, 80);
+  }
 
   // Celebrate sprinting past your previous BEST distance flag!
   if (bestDist > 15 && !beatBestFlag && distance >= bestDist) {
@@ -770,6 +783,8 @@ function update(dt) {
         score += (feverTimer > 0 ? 80 : 40) * mul;
         if (feverTimer <= 0) energy = Math.min(100, energy + 4);
         sound.coin();
+        const goldBox = elGold.parentElement;
+        if (goldBox) { goldBox.classList.remove('bump'); void goldBox.offsetWidth; goldBox.classList.add('bump'); }
         spawnParticles(e.x, GROUND_Y - e.y, '#facc15', 3, 45, 45);
         entities.splice(i, 1);
       }
@@ -981,6 +996,57 @@ function drawLamp(lx, by, biome) {
   }
 }
 
+function getBlendedBiome(dist) {
+  const f = (Math.max(0, dist) % (BIOME_DIST * BIOMES.length)) / BIOME_DIST;
+  const i0 = Math.floor(f) % BIOMES.length;
+  const i1 = (i0 + 1) % BIOMES.length;
+  const frac = f - Math.floor(f);
+  // Smooth crossfade during the final 16% of each biome!
+  const t = frac > 0.84 ? (frac - 0.84) / 0.16 : 0;
+  const a = BIOMES[i0];
+  const b = BIOMES[i1];
+  if (t <= 0) return a;
+  return {
+    ...a,
+    skyTop: lerpHex(a.skyTop, b.skyTop, t),
+    skyBot: lerpHex(a.skyBot, b.skyBot, t),
+    sunCol: lerpHex(a.sunCol, b.sunCol, t),
+    cloudCol: lerpHex(a.cloudCol, b.cloudCol, t),
+    hill1: lerpHex(a.hill1, b.hill1, t),
+    hill2: lerpHex(a.hill2, b.hill2, t),
+    ground: lerpHex(a.ground, b.ground, t),
+    sidewalk: lerpHex(a.sidewalk, b.sidewalk, t),
+    grass: lerpHex(a.grass, b.grass, t),
+  };
+}
+
+function drawFlyingCritters(biome) {
+  for (let i = 0; i < 3; i++) {
+    const cx = ((i * 175 - scrollX * (biome.beach ? 0.32 : 0.24) + globalTime * 18) % (W + 60) + (W + 60)) % (W + 60) - 30;
+    const cy = 44 + i * 24 + Math.sin(globalTime * 4 + i * 2) * 5;
+    if (biome.neon || biome.stars) {
+      // Glowing floating sky lanterns!
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(Math.round(cx), Math.round(cy), 5, 6);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(Math.round(cx + 1), Math.round(cy + 2), 3, 3);
+    } else if (biome.beach) {
+      // Cute flapping pixel seagulls
+      const flap = Math.sin(globalTime * 9 + i) > 0 ? -2 : 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(cx - 4), Math.round(cy + flap), 4, 2);
+      ctx.fillRect(Math.round(cx + 2), Math.round(cy + flap), 4, 2);
+      ctx.fillRect(Math.round(cx), Math.round(cy + 1), 2, 2);
+    } else {
+      // Playful tiny sunny butterflies
+      const flap = Math.sin(globalTime * 14 + i) > 0 ? 2 : 1;
+      ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#fef08a';
+      ctx.fillRect(Math.round(cx), Math.round(cy), 2, flap);
+      ctx.fillRect(Math.round(cx + 3), Math.round(cy), 2, flap);
+    }
+  }
+}
+
 function drawBackground(biome) {
   const bands = 10;
   // Extend sky slightly above y=0 so vertical camera follow during high spring jumps never shows a seam!
@@ -990,6 +1056,7 @@ function drawBackground(biome) {
     ctx.fillStyle = lerpHex(biome.skyTop, biome.skyBot, i / (bands - 1));
     ctx.fillRect(0, Math.floor((i * GROUND_Y) / bands), W, Math.ceil(GROUND_Y / bands) + 1);
   }
+  drawFlyingCritters(biome);
 
   if (biome.stars) {
     ctx.fillStyle = '#fef9c3';
@@ -1138,6 +1205,22 @@ function drawBackground(biome) {
     const gx = Math.floor(((g.x - scrollX) % W + W) % W);
     ctx.fillRect(gx, g.y, g.w, 2);
   }
+  // Shimmering neon puddle reflections on wet night asphalt!
+  if (biome.neon) {
+    for (let i = 0; i < 6; i++) {
+      const rx = Math.floor(((i * 92 - scrollX) % (W + 60) + (W + 60)) % (W + 60)) - 30;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(244,114,182,0.22)' : 'rgba(34,211,238,0.22)';
+      ctx.fillRect(rx, GROUND_Y + 8 + (i % 3) * 11, 24, 3);
+    }
+  }
+  // Ambient tiny roadside crosswalk accents
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  for (let x = 0; x < W + 240; x += 240) {
+    const cx = Math.floor(((x - scrollX) % (W + 240) + (W + 240)) % (W + 240)) - 30;
+    for (let stripe = 0; stripe < 4; stripe++) {
+      ctx.fillRect(cx + 2, GROUND_Y + 6 + stripe * 11, 18, 6);
+    }
+  }
   // Dashed lane stripes
   ctx.fillStyle = biome.neon ? '#38bdf8' : '#fde047';
   for (let x = 0; x < W + 40; x += 40) {
@@ -1167,7 +1250,7 @@ function render() {
     ctx.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 4));
   }
 
-  const biome = BIOMES[Math.floor(distance / BIOME_DIST) % BIOMES.length];
+  const biome = getBlendedBiome(distance);
   document.body.style.background = biome.skyTop;
   ctx.save();
   ctx.translate(0, Math.round(camY));
@@ -1230,6 +1313,8 @@ function render() {
     fever: feverTimer > 0,
     hoverboard: boardTimer > 0,
     shield: hasShield,
+    magnet: magnetTimer > 0,
+    danger: milkTimer > 0,
     hurtFlash: cat.hurtFlash > 0,
     scale: 1.24,
     squashX: cat.squashX,
@@ -1308,6 +1393,7 @@ requestAnimationFrame(loop);
 
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (state === 'PAUSED' && (e.code === 'Space' || e.code === 'Enter')) { togglePause(); return; }
   if (state === 'TITLE' && (e.code === 'Space' || e.code === 'Enter')) { startRun(); return; }
   if (state === 'OVER' && (e.code === 'Space' || e.code === 'Enter')) { startRun(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') { togglePause(); return; }
@@ -1352,6 +1438,7 @@ const syncSoundBtns = () => {
   document.getElementById('btn-title-sound').textContent = `♪ 声音: ${on ? '开' : '关'}`;
   document.getElementById('btn-sound').textContent = on ? '♪' : '✕';
 };
+syncSoundBtns();
 document.getElementById('btn-title-sound').addEventListener('click', () => { sound.toggle(); syncSoundBtns(); });
 document.getElementById('btn-sound').addEventListener('click', () => {
   const on = sound.toggle();

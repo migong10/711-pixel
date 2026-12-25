@@ -135,6 +135,8 @@ export function drawGingerCat(ctx, cx, footY, opts = {}) {
     fever = false,
     hoverboard = false,
     shield = false,
+    magnet = false,
+    danger = false,
     hurtFlash = false,
     scale = 1.2,
     squashX = 1,
@@ -298,8 +300,9 @@ export function drawGingerCat(ctx, cx, footY, opts = {}) {
   // Near limbs (warm bright honey-orange, NO white socks!)
   rbox(ctx, bl.x, bl.y + bounce, 6, 6.5, P.mid);
   px(ctx, bl.x + 1, bl.y + 4.5 + bounce, 4, 1.5, P.peach);
-  if (pose === 'run' && Math.sin(ph) < -0.4) {
-    px(ctx, bl.x + 1, bl.y + 2 + bounce, 2, 2, P.pinkPad); // cute pink paw pad on kickback!
+  if (pose === 'run' || pose === 'jump') {
+    // Crisp cute pink paw pad peeking on rear kickback!
+    px(ctx, bl.x + 0.5, bl.y + 2 + bounce, 2.5, 2.5, P.pinkPad);
   }
   rbox(ctx, fl.x, fl.y + bounce, 6, 6.5, P.bright);
   px(ctx, fl.x + 1, fl.y + 4.5 + bounce, 4, 1.5, P.peach);
@@ -399,6 +402,25 @@ export function drawGingerCat(ctx, cx, footY, opts = {}) {
   if (slipWobble) {
     pellipse(ctx, 2, -2, 6, 2, P.white);
     px(ctx, -6, -3, 3, 2, '#f1f5f9');
+  }
+
+  // Panicked cyan sweat-drop when Roomba is surging close after milk!
+  if (danger && pose !== 'hurt') {
+    const sy = Math.round(Math.sin(animT * 18) * 1.5);
+    px(ctx, hx - 10, hy - 9 + sy, 2.5, 3.5, '#38bdf8');
+    px(ctx, hx - 9.5, hy - 11 + sy, 1.5, 2, '#bae6fd');
+  }
+
+  // Magnet aura ring visual cue so gold pull radius is crystal clear!
+  if (magnet) {
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 1.2;
+    ctx.globalAlpha = 0.45 + Math.sin(animT * 10) * 0.25;
+    const rad = 23 + Math.sin(animT * 8) * 3;
+    ctx.beginPath();
+    ctx.arc(2, -16 + bounce, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   // Clean shield bubble (never obscures the cat!)

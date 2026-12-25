@@ -186,6 +186,14 @@ html, body {
 }
 .stat-box.gold .stat-ico { color: var(--gold); }
 .stat-box.score .stat-ico { color: #38bdf8; }
+.stat-box.bump {
+  animation: statBump 0.18s steps(2);
+}
+@keyframes statBump {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.14); border-color: var(--gold); }
+  100% { transform: scale(1); }
+}
 
 .px-icon-btn {
   width: 34px;
